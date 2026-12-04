@@ -21,6 +21,7 @@ const QUOTE_STORAGE_KEY = "sweetie_deth_quote_v1";
 export function Storefront() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
 
   const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
@@ -36,10 +37,11 @@ export function Storefront() {
 
   useEffect(() => {
     let mounted = true;
-    fetchProducts().then(({ products: loaded, source }) => {
+    fetchProducts().then(({ products: loaded, source, error }) => {
       if (!mounted) return;
       setProducts(loaded);
       setDataSource(source);
+      setLoadError(error ?? null);
       setLoading(false);
     });
     return () => {
@@ -264,6 +266,24 @@ export function Storefront() {
                   className="aspect-[3/4] animate-pulse border border-zinc-200 bg-[#EFECE6]"
                 />
               ))}
+            </div>
+          ) : loadError ? (
+            <div className="border border-dashed border-red-300 bg-white px-6 py-14 text-center">
+              <p className="text-sm font-medium text-zinc-900">
+                Could not load catalog from database.
+              </p>
+              <p className="font-mono-code mt-1 text-xs text-red-700">
+                {loadError}
+              </p>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
+              <p className="text-sm font-medium text-zinc-900">
+                No stock items listed yet.
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Sign in to Admin to publish items or load sample stock.
+              </p>
             </div>
           ) : filteredProducts.length === 0 ? (
             <div className="border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">

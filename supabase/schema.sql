@@ -43,7 +43,13 @@ create trigger products_set_updated_at
   before update on public.products
   for each row execute function public.set_updated_at();
 
--- 2. Enable Row Level Security (RLS)
+-- 2. Table Privileges & Row Level Security (RLS)
+-- PostgreSQL requires explicit GRANTs in addition to RLS policies
+grant usage on schema public to anon, authenticated;
+
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+
 alter table public.products enable row level security;
 
 -- Public buyers can read all products without signing in
@@ -126,6 +132,9 @@ create table if not exists public.quotes (
 
 create index if not exists quotes_ref_idx on public.quotes (quote_ref);
 create index if not exists quotes_created_at_idx on public.quotes (created_at desc);
+
+grant insert on table public.quotes to anon, authenticated;
+grant select, update, delete on table public.quotes to authenticated;
 
 alter table public.quotes enable row level security;
 
