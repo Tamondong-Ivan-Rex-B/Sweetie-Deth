@@ -388,7 +388,7 @@ export function Storefront() {
                 No stock items listed yet.
               </p>
               <p className="mt-1 text-xs text-zinc-500">
-                Sign in to Admin to publish items or load sample stock.
+                Sign in to Admin to publish stock items.
               </p>
             </div>
           ) : filteredProducts.length === 0 ? (

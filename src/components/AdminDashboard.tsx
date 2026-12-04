@@ -7,6 +7,7 @@ import {
   Database,
   FileText,
   LogOut,
+  Minus,
   Package,
   Pencil,
   Plus,
@@ -24,7 +25,6 @@ import {
   generateUniqueHexSerial,
   removeProduct,
   removeQuote,
-  seedSampleStock,
   toggleProductStock,
   updateProduct,
   updateQuoteStatus,
@@ -63,7 +63,7 @@ function createEmptyForm(existingSerials: string[]): ProductInput {
     sizes: ["S", "M", "L", "XL"],
     imageUrl: DEFAULT_PLACEHOLDER_IMG,
     images: [DEFAULT_PLACEHOLDER_IMG],
-    stockCount: 5,
+    stockCount: 1,
     inStock: true,
   };
 }
@@ -431,22 +431,6 @@ export function AdminDashboard() {
       setErrorMessage(
         err instanceof Error ? err.message : "Failed to remove listing."
       );
-    }
-  };
-
-  const handleSeedStock = async () => {
-    setErrorMessage(null);
-    setSaving(true);
-    try {
-      const seeded = await seedSampleStock();
-      setProducts(seeded);
-      setStatusMessage(`Loaded ${seeded.length} sample stock items.`);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not load sample stock."
-      );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -879,25 +863,62 @@ export function AdminDashboard() {
                     <label className="block text-[11px] font-medium text-zinc-600 uppercase">
                       Stock Quantity Limit (Max buyers can add)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="1"
-                      required
-                      value={form.stockCount}
-                      onChange={(e) => {
-                        const qty = Math.max(
-                          0,
-                          Math.floor(Number(e.target.value) || 0)
-                        );
-                        setForm((prev) => ({
-                          ...prev,
-                          stockCount: qty,
-                          inStock: qty > 0,
-                        }));
-                      }}
-                      className="font-mono-code mt-1 w-full border border-zinc-300 bg-[#F8F7F4] px-2.5 py-2 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                    />
+                    <div className="mt-1 flex items-stretch">
+                      <button
+                        type="button"
+                        aria-label="Decrease stock quantity"
+                        disabled={form.stockCount <= 0}
+                        onClick={() =>
+                          setForm((prev) => {
+                            const qty = Math.max(0, prev.stockCount - 1);
+                            return {
+                              ...prev,
+                              stockCount: qty,
+                              inStock: qty > 0,
+                            };
+                          })
+                        }
+                        className="border border-zinc-300 bg-white px-3 text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        required
+                        value={form.stockCount}
+                        onChange={(e) => {
+                          const qty = Math.max(
+                            0,
+                            Math.floor(Number(e.target.value) || 0)
+                          );
+                          setForm((prev) => ({
+                            ...prev,
+                            stockCount: qty,
+                            inStock: qty > 0,
+                          }));
+                        }}
+                        className="font-mono-code w-full border-y border-zinc-300 bg-[#F8F7F4] px-2.5 py-2 text-center text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Increase stock quantity"
+                        onClick={() =>
+                          setForm((prev) => {
+                            const qty = prev.stockCount + 1;
+                            return {
+                              ...prev,
+                              stockCount: qty,
+                              inStock: qty > 0,
+                            };
+                          })
+                        }
+                        className="border border-zinc-300 bg-white px-3 text-zinc-700 hover:bg-zinc-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <p className="mt-1 text-[11px] text-zinc-500">
                       Set to 0 to mark Sold Out. Buyers cannot add more than
                       this quantity to their quote.
@@ -1135,8 +1156,8 @@ export function AdminDashboard() {
             {/* Inventory List */}
             <section className="lg:col-span-7">
               <div className="border border-zinc-200 bg-white">
-                <div className="flex flex-col justify-between gap-3 border-b border-zinc-200 p-4 sm:flex-row sm:items-center">
-                  <div className="relative flex-1">
+                <div className="border-b border-zinc-200 p-4">
+                  <div className="relative">
                     <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                     <input
                       type="text"
@@ -1146,15 +1167,6 @@ export function AdminDashboard() {
                       className="w-full border border-zinc-200 bg-[#F8F7F4] py-2 pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                     />
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleSeedStock}
-                    disabled={saving}
-                    className="shrink-0 border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-zinc-900 hover:text-zinc-900"
-                  >
-                    Load Sample Stock
-                  </button>
                 </div>
 
                 {loading ? (
@@ -1163,8 +1175,7 @@ export function AdminDashboard() {
                   </div>
                 ) : filteredProducts.length === 0 ? (
                   <div className="p-10 text-center text-xs text-zinc-500">
-                    No stock items found. Add one on the left or load sample
-                    stock.
+                    No stock items found. Add a listing using the form.
                   </div>
                 ) : (
                   <div className="divide-y divide-zinc-200">
