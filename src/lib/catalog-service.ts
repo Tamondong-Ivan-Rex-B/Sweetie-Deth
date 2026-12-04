@@ -2,13 +2,19 @@ import { generateHexSerial } from "@/lib/serial";
 import { SEED_PRODUCTS } from "@/lib/seed-products";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import type {
+  BuyerDetails,
   Product,
   ProductCategory,
   ProductGender,
   ProductInput,
+  QuoteItem,
+  QuoteStatus,
+  SavedQuote,
+  SavedQuoteItem,
 } from "@/types/product";
 
-const LOCAL_CATALOG_KEY = "sweetie_deth_catalog_v1";
+const LOCAL_CATALOG_KEY = "sweetie_deth_catalog_v2";
+const LOCAL_QUOTES_KEY = "sweetie_deth_quotes_v1";
 
 interface SupabaseProductRow {
   id: string;
@@ -20,11 +26,33 @@ interface SupabaseProductRow {
   category: ProductCategory;
   sizes: string[] | null;
   image_url: string;
+  images?: string[] | null;
   in_stock: boolean;
   created_at: string;
 }
 
+interface SupabaseQuoteRow {
+  id: string;
+  quote_ref: string;
+  buyer_name: string | null;
+  buyer_contact: string | null;
+  buyer_notes: string | null;
+  items: SavedQuoteItem[] | null;
+  total_pieces: number;
+  total_amount: number | string;
+  status: QuoteStatus;
+  created_at: string;
+}
+
+function normalizeImages(images?: string[] | null, fallbackUrl?: string): string[] {
+  const cleaned = (images ?? []).map((u) => u.trim()).filter(Boolean);
+  if (cleaned.length > 0) return cleaned;
+  if (fallbackUrl && fallbackUrl.trim()) return [fallbackUrl.trim()];
+  return ["/products/tee-charcoal.svg"];
+}
+
 function mapRowToProduct(row: SupabaseProductRow): Product {
+  const images = normalizeImages(row.images, row.image_url);
   return {
     id: row.id,
     serialCode: row.serial_code,
@@ -34,8 +62,24 @@ function mapRowToProduct(row: SupabaseProductRow): Product {
     gender: row.gender,
     category: row.category,
     sizes: row.sizes && row.sizes.length > 0 ? row.sizes : ["Free Size"],
-    imageUrl: row.image_url,
+    imageUrl: images[0],
+    images,
     inStock: row.in_stock,
+    createdAt: row.created_at,
+  };
+}
+
+function mapRowToQuote(row: SupabaseQuoteRow): SavedQuote {
+  return {
+    id: row.id,
+    quoteRef: row.quote_ref,
+    buyerName: row.buyer_name ?? "",
+    buyerContact: row.buyer_contact ?? "",
+    buyerNotes: row.buyer_notes ?? "",
+    items: Array.isArray(row.items) ? row.items : [],
+    totalPieces: Number(row.total_pieces ?? 0),
+    totalAmount: Number(row.total_amount ?? 0),
+    status: row.status ?? "new",
     createdAt: row.created_at,
   };
 }
@@ -54,7 +98,15 @@ function readLocalCatalog(): Product[] {
       return SEED_PRODUCTS;
     }
     const parsed = JSON.parse(raw) as Product[];
-    return Array.isArray(parsed) ? parsed : SEED_PRODUCTS;
+    if (!Array.isArray(parsed)) return SEED_PRODUCTS;
+    return parsed.map((item) => {
+      const images = normalizeImages(item.images, item.imageUrl);
+      return {
+        ...item,
+        imageUrl: images[0],
+        images,
+      };
+    });
   } catch {
     return SEED_PRODUCTS;
   }
@@ -63,6 +115,23 @@ function readLocalCatalog(): Product[] {
 function writeLocalCatalog(products: Product[]): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(LOCAL_CATALOG_KEY, JSON.stringify(products));
+}
+
+function readLocalQuotes(): SavedQuote[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_QUOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SavedQuote[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalQuotes(quotes: SavedQuote[]): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(LOCAL_QUOTES_KEY, JSON.stringify(quotes));
 }
 
 export async function fetchProducts(): Promise<{
@@ -82,8 +151,8 @@ export async function fetchProducts(): Promise<{
 
   if (error) {
     return {
-      products: readLocalCatalog(),
-      source: "local",
+      products: [],
+      source: "supabase",
       error: error.message,
     };
   }
@@ -94,20 +163,57 @@ export async function fetchProducts(): Promise<{
   };
 }
 
+export async function generateUniqueHexSerial(
+  knownSerials: string[] = []
+): Promise<string> {
+  const combined = new Set(knownSerials.map((s) => s.trim().toUpperCase()));
+  const supabase = getSupabaseClient();
+
+  if (supabase) {
+    const { data } = await supabase.from("products").select("serial_code");
+    if (Array.isArray(data)) {
+      data.forEach((row) => {
+        if (row.serial_code) {
+          combined.add(String(row.serial_code).toUpperCase());
+        }
+      });
+    }
+  } else {
+    readLocalCatalog().forEach((p) => combined.add(p.serialCode.toUpperCase()));
+  }
+
+  return generateHexSerial(Array.from(combined));
+}
+
 export async function createProduct(
   input: ProductInput,
   existingSerials: string[] = []
 ): Promise<Product> {
-  const serialCode =
-    input.serialCode && input.serialCode.trim().length > 0
-      ? input.serialCode.trim().toUpperCase()
-      : generateHexSerial(existingSerials);
+  const isManualSerial = Boolean(input.serialCode && input.serialCode.trim().length > 0);
+  let serialCode = isManualSerial
+    ? input.serialCode!.trim().toUpperCase()
+    : await generateUniqueHexSerial(existingSerials);
+
+  const images = normalizeImages(input.images, input.imageUrl);
+  const coverUrl = images[0];
 
   const supabase = getSupabaseClient();
   if (!supabase) {
     const current = readLocalCatalog();
+    if (current.some((p) => p.serialCode.toUpperCase() === serialCode)) {
+      if (isManualSerial) {
+        throw new Error(`Serial code ${serialCode} already exists.`);
+      }
+      serialCode = await generateUniqueHexSerial(
+        current.map((p) => p.serialCode)
+      );
+    }
+
     const newProduct: Product = {
-      id: `local-${Date.now().toString(36)}`,
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `local-${Date.now().toString(36)}`,
       serialCode,
       title: input.title.trim(),
       description: input.description.trim(),
@@ -115,7 +221,8 @@ export async function createProduct(
       gender: input.gender,
       category: input.category,
       sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
-      imageUrl: input.imageUrl || "/products/tee-charcoal.svg",
+      imageUrl: coverUrl,
+      images,
       inStock: input.inStock,
       createdAt: new Date().toISOString(),
     };
@@ -123,33 +230,49 @@ export async function createProduct(
     return newProduct;
   }
 
-  const { data, error } = await supabase
-    .from("products")
-    .insert({
-      serial_code: serialCode,
-      title: input.title.trim(),
-      description: input.description.trim(),
-      price: Number(input.price),
-      gender: input.gender,
-      category: input.category,
-      sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
-      image_url: input.imageUrl || "/products/tee-charcoal.svg",
-      in_stock: input.inStock,
-    })
-    .select()
-    .single();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data, error } = await supabase
+      .from("products")
+      .insert({
+        serial_code: serialCode,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        price: Number(input.price),
+        gender: input.gender,
+        category: input.category,
+        sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
+        image_url: coverUrl,
+        images,
+        in_stock: input.inStock,
+      })
+      .select()
+      .single();
 
-  if (error) {
+    if (!error) {
+      return mapRowToProduct(data as SupabaseProductRow);
+    }
+
+    if (error.code === "23505" && !isManualSerial) {
+      serialCode = await generateUniqueHexSerial([
+        ...existingSerials,
+        serialCode,
+      ]);
+      continue;
+    }
+
     throw new Error(error.message);
   }
 
-  return mapRowToProduct(data as SupabaseProductRow);
+  throw new Error("Could not generate a unique serial code. Please retry.");
 }
 
 export async function updateProduct(
   id: string,
   input: ProductInput
 ): Promise<Product> {
+  const images = normalizeImages(input.images, input.imageUrl);
+  const coverUrl = images[0];
+
   const supabase = getSupabaseClient();
   if (!supabase) {
     const current = readLocalCatalog();
@@ -167,7 +290,8 @@ export async function updateProduct(
         gender: input.gender,
         category: input.category,
         sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
-        imageUrl: input.imageUrl || item.imageUrl,
+        imageUrl: coverUrl,
+        images,
         inStock: input.inStock,
       };
       return updatedItem;
@@ -189,7 +313,8 @@ export async function updateProduct(
       gender: input.gender,
       category: input.category,
       sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
-      image_url: input.imageUrl,
+      image_url: coverUrl,
+      images,
       in_stock: input.inStock,
     })
     .eq("id", id)
@@ -257,6 +382,7 @@ export async function seedSampleStock(): Promise<Product[]> {
     category: p.category,
     sizes: p.sizes,
     image_url: p.imageUrl,
+    images: p.images,
     in_stock: p.inStock,
   }));
 
@@ -272,7 +398,12 @@ export async function seedSampleStock(): Promise<Product[]> {
   return (data as SupabaseProductRow[]).map(mapRowToProduct);
 }
 
-function fileToCompressedDataUrl(file: File): Promise<string> {
+interface CompressedImageResult {
+  blob: Blob;
+  dataUrl: string;
+}
+
+function compressImageFile(file: File): Promise<CompressedImageResult> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read image file."));
@@ -280,7 +411,7 @@ function fileToCompressedDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Invalid image file."));
       img.onload = () => {
-        const maxSide = 900;
+        const maxSide = 1080;
         let { width, height } = img;
         if (width > maxSide || height > maxSide) {
           if (width >= height) {
@@ -302,7 +433,19 @@ function fileToCompressedDataUrl(file: File): Promise<string> {
         ctx.fillStyle = "#F8F7F4";
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.84));
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error("Image compression failed."));
+              return;
+            }
+            resolve({ blob, dataUrl });
+          },
+          "image/jpeg",
+          0.82
+        );
       };
       img.src = String(reader.result);
     };
@@ -314,18 +457,21 @@ export async function uploadProductImage(
   file: File,
   serialCode: string
 ): Promise<string> {
+  const { blob, dataUrl } = await compressImageFile(file);
+
   const supabase = getSupabaseClient();
   if (!supabase || !isSupabaseConfigured) {
-    return fileToCompressedDataUrl(file);
+    return dataUrl;
   }
 
-  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
   const safeSerial = serialCode.replace(/[^a-zA-Z0-9-]/g, "");
-  const filePath = `${safeSerial}-${Date.now()}.${ext}`;
+  const uniqueSuffix = Math.random().toString(36).slice(2, 7);
+  const filePath = `${safeSerial}-${Date.now()}-${uniqueSuffix}.jpg`;
 
   const { error: uploadError } = await supabase.storage
     .from("product-images")
-    .upload(filePath, file, {
+    .upload(filePath, blob, {
+      contentType: "image/jpeg",
       cacheControl: "3600",
       upsert: false,
     });
@@ -339,5 +485,126 @@ export async function uploadProductImage(
     .getPublicUrl(filePath);
 
   return data.publicUrl;
+}
+
+export async function saveQuoteRecord(
+  quoteRef: string,
+  items: QuoteItem[],
+  buyer: BuyerDetails
+): Promise<{ saved: boolean; error?: string }> {
+  const mappedItems: SavedQuoteItem[] = items.map((entry) => ({
+    productId: entry.product.id,
+    serialCode: entry.product.serialCode,
+    title: entry.product.title,
+    imageUrl: entry.product.images[0] || entry.product.imageUrl,
+    gender: entry.product.gender,
+    category: entry.product.category,
+    size: entry.size,
+    quantity: entry.quantity,
+    unitPrice: entry.product.price,
+    lineTotal: entry.product.price * entry.quantity,
+  }));
+
+  const totalPieces = mappedItems.reduce((sum, i) => sum + i.quantity, 0);
+  const totalAmount = mappedItems.reduce((sum, i) => sum + i.lineTotal, 0);
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const existing = readLocalQuotes();
+    const record: SavedQuote = {
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `quote-${Date.now().toString(36)}`,
+      quoteRef,
+      buyerName: buyer.name.trim(),
+      buyerContact: buyer.contact.trim(),
+      buyerNotes: buyer.notes.trim(),
+      items: mappedItems,
+      totalPieces,
+      totalAmount,
+      status: "new",
+      createdAt: new Date().toISOString(),
+    };
+    writeLocalQuotes([record, ...existing]);
+    return { saved: true };
+  }
+
+  const { error } = await supabase.from("quotes").insert({
+    quote_ref: quoteRef,
+    buyer_name: buyer.name.trim(),
+    buyer_contact: buyer.contact.trim(),
+    buyer_notes: buyer.notes.trim(),
+    items: mappedItems,
+    total_pieces: totalPieces,
+    total_amount: totalAmount,
+    status: "new",
+  });
+
+  if (error) {
+    return { saved: false, error: error.message };
+  }
+
+  return { saved: true };
+}
+
+export async function fetchQuotes(): Promise<{
+  quotes: SavedQuote[];
+  error?: string;
+}> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { quotes: readLocalQuotes() };
+  }
+
+  const { data, error } = await supabase
+    .from("quotes")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return { quotes: [], error: error.message };
+  }
+
+  return {
+    quotes: (data as SupabaseQuoteRow[]).map(mapRowToQuote),
+  };
+}
+
+export async function updateQuoteStatus(
+  id: string,
+  status: QuoteStatus
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const current = readLocalQuotes();
+    writeLocalQuotes(
+      current.map((q) => (q.id === id ? { ...q, status } : q))
+    );
+    return;
+  }
+
+  const { error } = await supabase
+    .from("quotes")
+    .update({ status })
+    .eq("id", id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function removeQuote(id: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const current = readLocalQuotes();
+    writeLocalQuotes(current.filter((q) => q.id !== id));
+    return;
+  }
+
+  const { error } = await supabase.from("quotes").delete().eq("id", id);
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 

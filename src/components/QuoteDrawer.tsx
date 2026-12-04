@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X, Minus, Plus, Trash2, FileDown, CheckCircle2 } from "lucide-react";
+import { saveQuoteRecord } from "@/lib/catalog-service";
 import { exportQuoteToPdf } from "@/lib/pdf-quote";
 import { formatPHP } from "@/lib/serial";
 import type { BuyerDetails, QuoteItem } from "@/types/product";
@@ -32,6 +33,7 @@ export function QuoteDrawer({
   const [lastExport, setLastExport] = useState<{
     quoteRef: string;
     fileName: string;
+    savedToStore: boolean;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -49,7 +51,11 @@ export function QuoteDrawer({
     setErrorMsg(null);
     try {
       const result = await exportQuoteToPdf(items, buyer);
-      setLastExport(result);
+      const saveResult = await saveQuoteRecord(result.quoteRef, items, buyer);
+      setLastExport({
+        ...result,
+        savedToStore: saveResult.saved,
+      });
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Could not generate quote PDF."
@@ -225,8 +231,11 @@ export function QuoteDrawer({
                   <span className="font-mono-code">{lastExport.fileName}</span>
                 </p>
                 <p className="text-[11px] text-zinc-500">
-                  Quote Ref: {lastExport.quoteRef}. Send this PDF file to us to
-                  confirm your local stock order.
+                  Quote Ref: {lastExport.quoteRef}
+                  {lastExport.savedToStore
+                    ? " — Logged for Sweetie Deth admin."
+                    : "."}{" "}
+                  Send this PDF file to us to confirm your local stock order.
                 </p>
               </div>
             </div>

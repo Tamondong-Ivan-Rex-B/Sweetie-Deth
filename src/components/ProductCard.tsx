@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Check } from "lucide-react";
+import { ImageGallery } from "@/components/ImageGallery";
 import { formatPHP } from "@/lib/serial";
 import {
   getCategoryLabel,
@@ -34,29 +35,22 @@ export function ProductCard({
 
   return (
     <article className="group flex flex-col border border-zinc-200 bg-white">
-      <button
-        type="button"
-        onClick={() => onInspect(product)}
-        className="relative aspect-[3/4] w-full overflow-hidden bg-[#F2F0EB] text-left focus:outline-none"
+      <ImageGallery
+        images={product.images.length > 0 ? product.images : [product.imageUrl]}
+        alt={product.title}
+        dimmed={!product.inStock}
+        onImageClick={() => onInspect(product)}
       >
-        <img
-          src={product.imageUrl}
-          alt={product.title}
-          className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
-            !product.inStock ? "opacity-55 grayscale-[35%]" : ""
-          }`}
-        />
-
-        <span className="font-mono-code absolute top-2.5 left-2.5 border border-zinc-300/80 bg-[#F8F7F4]/95 px-2 py-0.5 text-[11px] font-medium tracking-wider text-zinc-800">
+        <span className="font-mono-code pointer-events-none absolute top-2.5 left-2.5 border border-zinc-300/80 bg-[#F8F7F4]/95 px-2 py-0.5 text-[11px] font-medium tracking-wider text-zinc-800">
           {product.serialCode}
         </span>
 
         {!product.inStock && (
-          <span className="font-mono-code absolute top-2.5 right-2.5 border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium tracking-widest text-stone-100 uppercase">
+          <span className="font-mono-code pointer-events-none absolute top-2.5 right-2.5 border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium tracking-widest text-stone-100 uppercase">
             Sold Out
           </span>
         )}
-      </button>
+      </ImageGallery>
 
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>

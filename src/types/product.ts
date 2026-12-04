@@ -4,10 +4,12 @@ export type GenderFilter = "all" | ProductGender;
 
 export type ProductCategory =
   | "t-shirt"
+  | "blouse"
   | "dress"
   | "polo"
   | "polo-shirt"
   | "underwear"
+  | "socks"
   | "hoodie"
   | "tank-top"
   | "shorts"
@@ -25,10 +27,12 @@ export const GENDER_OPTIONS: { value: GenderFilter; label: string }[] = [
 export const CATEGORY_OPTIONS: { value: CategoryFilter; label: string }[] = [
   { value: "all", label: "All Items" },
   { value: "t-shirt", label: "T-Shirt" },
+  { value: "blouse", label: "Blouse" },
   { value: "dress", label: "Dress" },
   { value: "polo", label: "Polo" },
   { value: "polo-shirt", label: "Polo Shirt" },
   { value: "underwear", label: "Underwear" },
+  { value: "socks", label: "Socks" },
   { value: "hoodie", label: "Hoodie & Sweater" },
   { value: "tank-top", label: "Tank Top" },
   { value: "shorts", label: "Shorts & Bottoms" },
@@ -55,6 +59,7 @@ export interface Product {
   category: ProductCategory;
   sizes: string[];
   imageUrl: string;
+  images: string[];
   inStock: boolean;
   createdAt: string;
 }
@@ -68,6 +73,7 @@ export interface ProductInput {
   category: ProductCategory;
   sizes: string[];
   imageUrl: string;
+  images: string[];
   inStock: boolean;
 }
 
@@ -81,6 +87,34 @@ export interface BuyerDetails {
   name: string;
   contact: string;
   notes: string;
+}
+
+export type QuoteStatus = "new" | "reviewed" | "completed";
+
+export interface SavedQuoteItem {
+  productId: string;
+  serialCode: string;
+  title: string;
+  imageUrl: string;
+  gender: ProductGender;
+  category: ProductCategory;
+  size: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface SavedQuote {
+  id: string;
+  quoteRef: string;
+  buyerName: string;
+  buyerContact: string;
+  buyerNotes: string;
+  items: SavedQuoteItem[];
+  totalPieces: number;
+  totalAmount: number;
+  status: QuoteStatus;
+  createdAt: string;
 }
 
 export function getCategoryLabel(category: ProductCategory): string {

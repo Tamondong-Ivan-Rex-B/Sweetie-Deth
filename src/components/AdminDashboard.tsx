@@ -2,24 +2,32 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  Camera,
   Check,
   Database,
+  FileText,
   LogOut,
+  Package,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import {
   createProduct,
   fetchProducts,
+  fetchQuotes,
+  generateUniqueHexSerial,
   removeProduct,
+  removeQuote,
   seedSampleStock,
   toggleProductStock,
   updateProduct,
+  updateQuoteStatus,
   uploadProductImage,
 } from "@/lib/catalog-service";
 import {
@@ -37,9 +45,12 @@ import {
   type ProductCategory,
   type ProductGender,
   type ProductInput,
+  type QuoteStatus,
+  type SavedQuote,
 } from "@/types/product";
 
 const ADMIN_CATEGORIES = CATEGORY_OPTIONS.filter((c) => c.value !== "all");
+const DEFAULT_PLACEHOLDER_IMG = "/products/tee-charcoal.svg";
 
 function createEmptyForm(existingSerials: string[]): ProductInput {
   return {
@@ -50,14 +61,20 @@ function createEmptyForm(existingSerials: string[]): ProductInput {
     gender: "unisex",
     category: "t-shirt",
     sizes: ["S", "M", "L", "XL"],
-    imageUrl: "/products/tee-charcoal.svg",
+    imageUrl: DEFAULT_PLACEHOLDER_IMG,
+    images: [DEFAULT_PLACEHOLDER_IMG],
     inStock: true,
   };
 }
 
 export function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState<"inventory" | "quotes">(
+    "inventory"
+  );
   const [products, setProducts] = useState<Product[]>([]);
+  const [quotes, setQuotes] = useState<SavedQuote[]>([]);
   const [loading, setLoading] = useState(true);
+  const [quotesLoading, setQuotesLoading] = useState(false);
   const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
 
@@ -70,20 +87,25 @@ export function AdminDashboard() {
   // Form state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductInput>(() => createEmptyForm([]));
+  const [imageUrlDraft, setImageUrlDraft] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [quoteSearchQuery, setQuoteSearchQuery] = useState("");
 
   const loadCatalog = async () => {
     setLoading(true);
     const { products: loaded, error } = await fetchProducts();
     setProducts(loaded);
     if (!editingId) {
+      const nextSerial = await generateUniqueHexSerial(
+        loaded.map((p) => p.serialCode)
+      );
       setForm((prev) => ({
         ...prev,
-        serialCode: generateHexSerial(loaded.map((p) => p.serialCode)),
+        serialCode: nextSerial,
       }));
     }
     if (error) {
@@ -92,23 +114,42 @@ export function AdminDashboard() {
     setLoading(false);
   };
 
+  const loadQuotes = async () => {
+    setQuotesLoading(true);
+    const { quotes: loadedQuotes, error } = await fetchQuotes();
+    setQuotes(loadedQuotes);
+    if (error) {
+      setErrorMessage(error);
+    }
+    setQuotesLoading(false);
+  };
+
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) {
       setAuthChecking(false);
       loadCatalog();
+      loadQuotes();
       return;
     }
 
     supabase.auth.getSession().then(({ data }) => {
-      setAdminEmail(data.session?.user?.email ?? null);
+      const email = data.session?.user?.email ?? null;
+      setAdminEmail(email);
       setAuthChecking(false);
       loadCatalog();
+      if (email) {
+        loadQuotes();
+      }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setAdminEmail(session?.user?.email ?? null);
+        const email = session?.user?.email ?? null;
+        setAdminEmail(email);
+        if (email) {
+          loadQuotes();
+        }
       }
     );
 
@@ -156,24 +197,101 @@ export function AdminDashboard() {
     });
   };
 
-  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const appendImagesToForm = (newUrls: string[]) => {
+    setForm((prev) => {
+      const existing = prev.images.filter(
+        (img) =>
+          !(
+            !editingId &&
+            prev.images.length === 1 &&
+            img === DEFAULT_PLACEHOLDER_IMG
+          )
+      );
+      const merged = [...existing, ...newUrls];
+      const finalImages =
+        merged.length > 0 ? merged : [DEFAULT_PLACEHOLDER_IMG];
+      return {
+        ...prev,
+        images: finalImages,
+        imageUrl: finalImages[0],
+      };
+    });
+  };
 
+  const handleImageFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
     setUploadingImage(true);
     setErrorMessage(null);
     try {
-      const code = form.serialCode || generateHexSerial();
-      const uploadedUrl = await uploadProductImage(file, code);
-      setForm((prev) => ({ ...prev, imageUrl: uploadedUrl }));
-      setStatusMessage("Image ready.");
+      const code =
+        form.serialCode ||
+        (await generateUniqueHexSerial(products.map((p) => p.serialCode)));
+      const uploadedUrls = await Promise.all(
+        files.map((file) => uploadProductImage(file, code))
+      );
+      appendImagesToForm(uploadedUrls);
+      setStatusMessage(
+        uploadedUrls.length > 1
+          ? `Compressed and added ${uploadedUrls.length} photos.`
+          : "Compressed and added photo."
+      );
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Failed to process image."
       );
     } finally {
+      e.target.value = "";
       setUploadingImage(false);
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlDraft.trim();
+    if (!trimmed) return;
+    appendImagesToForm([trimmed]);
+    setImageUrlDraft("");
+  };
+
+  const handleRemoveFormImage = (indexToRemove: number) => {
+    setForm((prev) => {
+      const filtered = prev.images.filter((_, idx) => idx !== indexToRemove);
+      const nextImages =
+        filtered.length > 0 ? filtered : [DEFAULT_PLACEHOLDER_IMG];
+      return {
+        ...prev,
+        images: nextImages,
+        imageUrl: nextImages[0],
+      };
+    });
+  };
+
+  const handleMakeCoverImage = (indexToPromote: number) => {
+    setForm((prev) => {
+      if (indexToPromote <= 0 || indexToPromote >= prev.images.length) {
+        return prev;
+      }
+      const chosen = prev.images[indexToPromote];
+      const rest = prev.images.filter((_, idx) => idx !== indexToPromote);
+      const nextImages = [chosen, ...rest];
+      return {
+        ...prev,
+        images: nextImages,
+        imageUrl: nextImages[0],
+      };
+    });
+  };
+
+  const handleRegenerateSerial = async () => {
+    const unique = await generateUniqueHexSerial(
+      products.map((p) => p.serialCode)
+    );
+    setForm((prev) => ({
+      ...prev,
+      serialCode: unique,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -190,11 +308,31 @@ export function AdminDashboard() {
     try {
       const normalizedSerial = form.serialCode
         ? normalizeHexSerial(form.serialCode)
-        : generateHexSerial(products.map((p) => p.serialCode));
+        : await generateUniqueHexSerial(products.map((p) => p.serialCode));
+
+      const hasDuplicate = products.some(
+        (p) =>
+          p.id !== editingId &&
+          p.serialCode.toUpperCase() === normalizedSerial
+      );
+      if (hasDuplicate) {
+        setErrorMessage(
+          `Serial ${normalizedSerial} is already assigned to another item. Click refresh to generate a unique code.`
+        );
+        setSaving(false);
+        return;
+      }
+
+      const gallery =
+        form.images.length > 0
+          ? form.images
+          : [form.imageUrl || DEFAULT_PLACEHOLDER_IMG];
 
       const payload: ProductInput = {
         ...form,
         serialCode: normalizedSerial,
+        images: gallery,
+        imageUrl: gallery[0],
       };
 
       if (editingId) {
@@ -225,6 +363,8 @@ export function AdminDashboard() {
   };
 
   const handleStartEdit = (product: Product) => {
+    const gallery =
+      product.images.length > 0 ? product.images : [product.imageUrl];
     setEditingId(product.id);
     setForm({
       serialCode: product.serialCode,
@@ -234,7 +374,8 @@ export function AdminDashboard() {
       gender: product.gender,
       category: product.category,
       sizes: product.sizes,
-      imageUrl: product.imageUrl,
+      imageUrl: gallery[0],
+      images: gallery,
       inStock: product.inStock,
     });
     setStatusMessage(null);
@@ -296,6 +437,35 @@ export function AdminDashboard() {
     }
   };
 
+  const handleQuoteStatusChange = async (
+    quoteId: string,
+    status: QuoteStatus
+  ) => {
+    setErrorMessage(null);
+    try {
+      await updateQuoteStatus(quoteId, status);
+      setQuotes((prev) =>
+        prev.map((q) => (q.id === quoteId ? { ...q, status } : q))
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to update quote status."
+      );
+    }
+  };
+
+  const handleRemoveQuote = async (quoteId: string) => {
+    setErrorMessage(null);
+    try {
+      await removeQuote(quoteId);
+      setQuotes((prev) => prev.filter((q) => q.id !== quoteId));
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to remove quote."
+      );
+    }
+  };
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return products;
@@ -305,6 +475,19 @@ export function AdminDashboard() {
         .includes(q)
     );
   }, [products, searchQuery]);
+
+  const filteredQuotes = useMemo(() => {
+    const q = quoteSearchQuery.trim().toLowerCase();
+    if (!q) return quotes;
+    return quotes.filter((quote) => {
+      const itemsText = quote.items
+        .map((i) => `${i.serialCode} ${i.title}`)
+        .join(" ");
+      return `${quote.quoteRef} ${quote.buyerName} ${quote.buyerContact} ${quote.buyerNotes} ${itemsText}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [quotes, quoteSearchQuery]);
 
   const requiresSupabaseLogin = isSupabaseConfigured && !adminEmail;
 
@@ -418,7 +601,196 @@ export function AdminDashboard() {
             </form>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="mt-6 space-y-6">
+            {/* Admin Section Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+              <div className="inline-flex border border-zinc-200 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("inventory")}
+                  className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium transition-colors ${
+                    activeTab === "inventory"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  <Package className="h-3.5 w-3.5" />
+                  Inventory ({products.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("quotes");
+                    loadQuotes();
+                  }}
+                  className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium transition-colors ${
+                    activeTab === "quotes"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Buyer Quotes ({quotes.length})
+                </button>
+              </div>
+            </div>
+
+            {activeTab === "quotes" ? (
+              <section className="border border-zinc-200 bg-white">
+                <div className="flex flex-col justify-between gap-3 border-b border-zinc-200 p-4 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                    <input
+                      type="text"
+                      value={quoteSearchQuery}
+                      onChange={(e) => setQuoteSearchQuery(e.target.value)}
+                      placeholder="Search quotes by ref (QT-XXXX), buyer name, contact, or shirt serial..."
+                      className="w-full border border-zinc-200 bg-[#F8F7F4] py-2 pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadQuotes}
+                    disabled={quotesLoading}
+                    className="flex shrink-0 items-center gap-1.5 border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-zinc-900 hover:text-zinc-900"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Refresh Quotes
+                  </button>
+                </div>
+
+                {quotesLoading ? (
+                  <div className="p-8 text-center text-xs text-zinc-500">
+                    Loading quotes...
+                  </div>
+                ) : filteredQuotes.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-zinc-500">
+                    No buyer quotes recorded yet. Quotes appear here
+                    automatically when a buyer exports a PDF quote.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-zinc-200">
+                    {filteredQuotes.map((quote) => (
+                      <div key={quote.id} className="p-5">
+                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono-code border border-zinc-900 bg-zinc-900 px-2 py-0.5 text-xs font-semibold text-white">
+                                {quote.quoteRef}
+                              </span>
+                              <span className="text-xs text-zinc-500">
+                                {new Date(quote.createdAt).toLocaleString(
+                                  "en-PH",
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  }
+                                )}
+                              </span>
+                              <span className="font-mono-code text-xs font-semibold text-zinc-900">
+                                &middot; {quote.totalPieces} pcs &middot;{" "}
+                                {formatPHP(quote.totalAmount)}
+                              </span>
+                            </div>
+
+                            {(quote.buyerName ||
+                              quote.buyerContact ||
+                              quote.buyerNotes) && (
+                              <div className="mt-2.5 border border-zinc-200 bg-[#F8F7F4] px-3 py-2 text-xs text-zinc-700">
+                                {quote.buyerName && (
+                                  <p>
+                                    <span className="font-semibold text-zinc-900">
+                                      Buyer:
+                                    </span>{" "}
+                                    {quote.buyerName}
+                                  </p>
+                                )}
+                                {quote.buyerContact && (
+                                  <p>
+                                    <span className="font-semibold text-zinc-900">
+                                      Contact:
+                                    </span>{" "}
+                                    {quote.buyerContact}
+                                  </p>
+                                )}
+                                {quote.buyerNotes && (
+                                  <p className="mt-0.5 text-zinc-600">
+                                    <span className="font-semibold text-zinc-900">
+                                      Notes:
+                                    </span>{" "}
+                                    {quote.buyerNotes}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={quote.status}
+                              onChange={(e) =>
+                                handleQuoteStatusChange(
+                                  quote.id,
+                                  e.target.value as QuoteStatus
+                                )
+                              }
+                              className="border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none"
+                            >
+                              <option value="new">New</option>
+                              <option value="reviewed">Reviewed</option>
+                              <option value="completed">Completed</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveQuote(quote.id)}
+                              aria-label={`Remove quote ${quote.quoteRef}`}
+                              className="border border-zinc-200 p-1.5 text-zinc-500 hover:border-red-600 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Items inside this quote */}
+                        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {quote.items.map((qItem, idx) => (
+                            <div
+                              key={`${quote.id}-${qItem.serialCode}-${qItem.size}-${idx}`}
+                              className="flex items-center gap-2.5 border border-zinc-200 bg-[#F8F7F4] p-2.5"
+                            >
+                              <div className="h-14 w-11 shrink-0 overflow-hidden border border-zinc-200 bg-[#F2F0EB]">
+                                <img
+                                  src={qItem.imageUrl}
+                                  alt={qItem.title}
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="font-mono-code text-[11px] font-semibold text-zinc-800">
+                                  {qItem.serialCode}
+                                </p>
+                                <p className="truncate text-xs font-medium text-zinc-900">
+                                  {qItem.title}
+                                </p>
+                                <p className="font-mono-code text-[11px] text-zinc-600">
+                                  Size {qItem.size} &middot; {qItem.quantity}x{" "}
+                                  {formatPHP(qItem.unitPrice)} ={" "}
+                                  {formatPHP(qItem.lineTotal)}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Add / Edit Listing Form */}
             <section className="lg:col-span-5">
               <div className="border border-zinc-200 bg-white p-5">
@@ -459,15 +831,8 @@ export function AdminDashboard() {
                         />
                         <button
                           type="button"
-                          title="Generate new hex serial"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              serialCode: generateHexSerial(
-                                products.map((p) => p.serialCode)
-                              ),
-                            }))
-                          }
+                          title="Generate unique hex serial"
+                          onClick={handleRegenerateSerial}
                           className="border border-l-0 border-zinc-300 bg-white px-2.5 text-zinc-600 hover:text-zinc-900"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
@@ -584,48 +949,95 @@ export function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Photo Upload + Preview */}
+                  {/* Multi-Photo Upload, Camera Capture + Gallery Preview */}
                   <div>
                     <label className="block text-[11px] font-medium text-zinc-600 uppercase">
-                      Product Photo
+                      Product Photos ({form.images.length})
                     </label>
-                    <div className="mt-1.5 flex items-start gap-3">
-                      <div className="h-24 w-18 shrink-0 overflow-hidden border border-zinc-300 bg-[#F2F0EB]">
-                        {form.imageUrl && (
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                      Photos are compressed automatically before upload. Buyers
+                      can swipe through multiple images.
+                    </p>
+
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {form.images.map((imgUrl, idx) => (
+                        <div
+                          key={`${imgUrl.slice(0, 32)}-${idx}`}
+                          className="relative h-24 w-18 overflow-hidden border border-zinc-300 bg-[#F2F0EB]"
+                        >
                           <img
-                            src={form.imageUrl}
-                            alt="Preview"
+                            src={imgUrl}
+                            alt={`Product photo ${idx + 1}`}
                             className="h-full w-full object-cover"
                           />
-                        )}
-                      </div>
+                          {idx === 0 ? (
+                            <span className="font-mono-code absolute bottom-0 left-0 right-0 bg-zinc-900/85 py-0.5 text-center text-[9px] text-white uppercase">
+                              Cover
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleMakeCoverImage(idx)}
+                              className="font-mono-code absolute bottom-0 left-0 right-0 bg-white/90 py-0.5 text-center text-[9px] text-zinc-900 uppercase hover:bg-zinc-900 hover:text-white"
+                            >
+                              Set Cover
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFormImage(idx)}
+                            aria-label="Remove photo"
+                            className="absolute top-0.5 right-0.5 bg-white/90 p-0.5 text-zinc-700 hover:bg-red-600 hover:text-white"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
 
-                      <div className="flex-1 space-y-2">
-                        <label className="flex cursor-pointer items-center justify-center gap-1.5 border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:border-zinc-900">
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>
-                            {uploadingImage ? "Uploading..." : "Upload Photo"}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageFile}
-                            className="hidden"
-                          />
-                        </label>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <label className="flex cursor-pointer items-center justify-center gap-1.5 border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:border-zinc-900">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>
+                          {uploadingImage ? "Processing..." : "Upload Photo"}
+                        </span>
                         <input
-                          type="text"
-                          value={form.imageUrl}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              imageUrl: e.target.value,
-                            }))
-                          }
-                          placeholder="Or paste image URL / /products/..."
-                          className="w-full border border-zinc-300 bg-[#F8F7F4] px-2.5 py-1.5 text-[11px] text-zinc-700 focus:border-zinc-900 focus:outline-none"
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleImageFiles}
+                          className="hidden"
                         />
-                      </div>
+                      </label>
+
+                      <label className="flex cursor-pointer items-center justify-center gap-1.5 border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:border-zinc-900">
+                        <Camera className="h-3.5 w-3.5" />
+                        <span>Take Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleImageFiles}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={imageUrlDraft}
+                        onChange={(e) => setImageUrlDraft(e.target.value)}
+                        placeholder="Or paste image URL / /products/..."
+                        className="flex-1 border border-zinc-300 bg-[#F8F7F4] px-2.5 py-1.5 text-[11px] text-zinc-700 focus:border-zinc-900 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddImageUrl}
+                        className="border border-zinc-300 bg-white px-3 py-1.5 text-[11px] font-medium text-zinc-800 hover:border-zinc-900"
+                      >
+                        Add URL
+                      </button>
                     </div>
                   </div>
 
@@ -802,6 +1214,8 @@ export function AdminDashboard() {
                 )}
               </div>
             </section>
+          </div>
+            )}
           </div>
         )}
       </main>

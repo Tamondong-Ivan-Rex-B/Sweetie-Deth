@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X, Plus, Minus, Check } from "lucide-react";
+import { ImageGallery } from "@/components/ImageGallery";
 import { formatPHP } from "@/lib/serial";
 import {
   getCategoryLabel,
@@ -58,11 +59,12 @@ export function ProductModal({
           <X className="h-4 w-4" />
         </button>
 
-        <div className="aspect-[3/4] bg-[#F2F0EB]">
-          <img
-            src={product.imageUrl}
+        <div className="group">
+          <ImageGallery
+            images={
+              product.images.length > 0 ? product.images : [product.imageUrl]
+            }
             alt={product.title}
-            className="h-full w-full object-cover"
           />
         </div>
 
@@ -109,11 +111,10 @@ export function ProductModal({
                     type="button"
                     disabled={!product.inStock}
                     onClick={() => setSize(s)}
-                    className={`font-mono-code border px-3 py-1 text-xs transition-colors ${
-                      activeSize === s
+                    className={`font-mono-code border px-3 py-1 text-xs transition-colors ${activeSize === s
                         ? "border-zinc-900 bg-zinc-900 text-white"
                         : "border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500"
-                    }`}
+                      }`}
                   >
                     {s}
                   </button>

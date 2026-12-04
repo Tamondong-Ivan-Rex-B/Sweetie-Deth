@@ -14,10 +14,15 @@ create table if not exists public.products (
   category text not null,
   sizes text[] not null default array['Free Size'],
   image_url text not null,
+  images text[] not null default array[]::text[],
   in_stock boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe migration if products table already existed from an earlier version
+alter table public.products
+  add column if not exists images text[] not null default array[]::text[];
 
 create index if not exists products_serial_code_idx on public.products (serial_code);
 create index if not exists products_gender_category_idx on public.products (gender, category);
@@ -104,4 +109,52 @@ create policy "Authenticated admin can delete product images"
   for delete
   to authenticated
   using (bucket_id = 'product-images');
+
+-- 4. Quotes table (buyers insert on PDF export; only admin can read/manage)
+create table if not exists public.quotes (
+  id uuid primary key default gen_random_uuid(),
+  quote_ref text not null unique,
+  buyer_name text not null default '',
+  buyer_contact text not null default '',
+  buyer_notes text not null default '',
+  items jsonb not null default '[]'::jsonb,
+  total_pieces integer not null default 0 check (total_pieces >= 0),
+  total_amount numeric(10, 2) not null default 0 check (total_amount >= 0),
+  status text not null default 'new' check (status in ('new', 'reviewed', 'completed')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists quotes_ref_idx on public.quotes (quote_ref);
+create index if not exists quotes_created_at_idx on public.quotes (created_at desc);
+
+alter table public.quotes enable row level security;
+
+drop policy if exists "Buyers can submit non-empty quotes" on public.quotes;
+create policy "Buyers can submit non-empty quotes"
+  on public.quotes
+  for insert
+  to anon, authenticated
+  with check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) > 0);
+
+drop policy if exists "Authenticated admin can view quotes" on public.quotes;
+create policy "Authenticated admin can view quotes"
+  on public.quotes
+  for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Authenticated admin can update quotes" on public.quotes;
+create policy "Authenticated admin can update quotes"
+  on public.quotes
+  for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Authenticated admin can delete quotes" on public.quotes;
+create policy "Authenticated admin can delete quotes"
+  on public.quotes
+  for delete
+  to authenticated
+  using (true);
 

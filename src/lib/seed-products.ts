@@ -2,7 +2,7 @@ import type { Product } from "@/types/product";
 
 export const SEED_PRODUCTS: Product[] = [
   {
-    id: "seed-104a9f",
+    id: "00000000-0000-4000-8000-000000104a9f",
     serialCode: "SD-104A9F",
     title: "Heavyweight Boxy Tee — Charcoal",
     description:
@@ -12,11 +12,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "t-shirt",
     sizes: ["S", "M", "L", "XL"],
     imageUrl: "/products/tee-charcoal.svg",
+    images: ["/products/tee-charcoal.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:00:00.000Z",
   },
   {
-    id: "seed-28b7c4",
+    id: "00000000-0000-4000-8000-00000028b7c4",
     serialCode: "SD-28B7C4",
     title: "Washed Bone Everyday Tee",
     description:
@@ -26,11 +27,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "t-shirt",
     sizes: ["M", "L", "XL"],
     imageUrl: "/products/tee-bone.svg",
+    images: ["/products/tee-bone.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:10:00.000Z",
   },
   {
-    id: "seed-3f81e2",
+    id: "00000000-0000-4000-8000-0000003f81e2",
     serialCode: "SD-3F81E2",
     title: "Linen Blend Midi Slip Dress — Olive",
     description:
@@ -40,11 +42,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "dress",
     sizes: ["XS", "S", "M", "L"],
     imageUrl: "/products/dress-olive.svg",
+    images: ["/products/dress-olive.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:20:00.000Z",
   },
   {
-    id: "seed-4c19b0",
+    id: "00000000-0000-4000-8000-0000004c19b0",
     serialCode: "SD-4C19B0",
     title: "Open-Knit Collar Polo — Deep Navy",
     description:
@@ -54,11 +57,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "polo",
     sizes: ["S", "M", "L", "XL"],
     imageUrl: "/products/polo-navy.svg",
+    images: ["/products/polo-navy.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:30:00.000Z",
   },
   {
-    id: "seed-5d82a1",
+    id: "00000000-0000-4000-8000-0000005d82a1",
     serialCode: "SD-5D82A1",
     title: "Classic Pique Polo Shirt — Cream",
     description:
@@ -68,11 +72,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "polo-shirt",
     sizes: ["S", "M", "L", "XL", "2XL"],
     imageUrl: "/products/poloshirt-cream.svg",
+    images: ["/products/poloshirt-cream.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:40:00.000Z",
   },
   {
-    id: "seed-6e04d7",
+    id: "00000000-0000-4000-8000-0000006e04d7",
     serialCode: "SD-6E04D7",
     title: "Essential Cotton Briefs (3-Pack)",
     description:
@@ -82,11 +87,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "underwear",
     sizes: ["S", "M", "L", "XL"],
     imageUrl: "/products/underwear-set.svg",
+    images: ["/products/underwear-set.svg"],
     inStock: true,
     createdAt: "2026-11-28T09:50:00.000Z",
   },
   {
-    id: "seed-7a33f5",
+    id: "00000000-0000-4000-8000-0000007a33f5",
     serialCode: "SD-7A33F5",
     title: "Seamless Modal Bralette & Brief Set",
     description:
@@ -96,11 +102,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "underwear",
     sizes: ["S", "M", "L"],
     imageUrl: "/products/underwear-women.svg",
+    images: ["/products/underwear-women.svg"],
     inStock: true,
     createdAt: "2026-11-28T10:00:00.000Z",
   },
   {
-    id: "seed-8b92c0",
+    id: "00000000-0000-4000-8000-0000008b92c0",
     serialCode: "SD-8B92C0",
     title: "Loopback Terry Hoodie — Slate",
     description:
@@ -110,11 +117,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "hoodie",
     sizes: ["M", "L", "XL"],
     imageUrl: "/products/hoodie-slate.svg",
+    images: ["/products/hoodie-slate.svg"],
     inStock: true,
     createdAt: "2026-11-28T10:10:00.000Z",
   },
   {
-    id: "seed-9c41e8",
+    id: "00000000-0000-4000-8000-0000009c41e8",
     serialCode: "SD-9C41E8",
     title: "Ribbed Square-Neck Tank — Ecru",
     description:
@@ -124,11 +132,12 @@ export const SEED_PRODUCTS: Product[] = [
     category: "tank-top",
     sizes: ["XS", "S", "M", "L"],
     imageUrl: "/products/tank-ecru.svg",
+    images: ["/products/tank-ecru.svg"],
     inStock: true,
     createdAt: "2026-11-28T10:20:00.000Z",
   },
   {
-    id: "seed-a0f512",
+    id: "00000000-0000-4000-8000-000000a0f512",
     serialCode: "SD-A0F512",
     title: "Relaxed Twill Utility Shorts — Khaki",
     description:
@@ -138,6 +147,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "shorts",
     sizes: ["S", "M", "L", "XL"],
     imageUrl: "/products/shorts-khaki.svg",
+    images: ["/products/shorts-khaki.svg"],
     inStock: false,
     createdAt: "2026-11-28T10:30:00.000Z",
   },
