@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFECE6"/>
+  <rect x="175" y="290" width="250" height="36" rx="4" fill="#18181B"/>
+  <text x="300" y="313" text-anchor="middle" font-family="monospace" font-size="13" fill="#E4E4E7" letter-spacing="4">SWEETIE DETH</text>
+  <path d="M175 326 L425 326 L435 450 L355 470 Q300 415 245 470 L165 450 Z" fill="#3F3F46" stroke="#27272A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M265 326 L265 415 Q300 432 335 415 L335 326" stroke="#27272A" stroke-width="2" fill="none"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-6E04D7 • COTTON BRIEFS</text>
+</svg>
+

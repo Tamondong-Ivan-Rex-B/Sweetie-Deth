@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFECE6"/>
+  <path d="M180 235 L420 235 L455 520 L328 535 L300 385 L272 535 L145 520 Z" fill="#A99985" stroke="#7F705D" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="180" y="235" width="240" height="34" fill="#9A8A76" stroke="#7F705D" stroke-width="2"/>
+  <line x1="300" y1="269" x2="300" y2="375" stroke="#7F705D" stroke-width="2"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-A0F512 • TWILL SHORTS</text>
+</svg>
+

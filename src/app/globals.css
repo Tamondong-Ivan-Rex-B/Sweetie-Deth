@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #f8f7f4;
+  --bg-card: #ffffff;
+  --bg-frame: #f2f0eb;
+  --ink-primary: #18181b;
+  --ink-muted: #71717a;
+  --border-hairline: #e4e4e7;
+}
+
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+

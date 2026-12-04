@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#F2F0EB"/>
+  <path d="M225 190 L255 190 L255 248 Q300 258 345 248 L345 190 L375 190 L385 300 L392 560 L208 560 L215 300 Z" fill="#E6DFD3" stroke="#C8BFAE" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="230" y1="310" x2="230" y2="545" stroke="#D7CFC1" stroke-width="1.5"/>
+  <line x1="265" y1="265" x2="265" y2="545" stroke="#D7CFC1" stroke-width="1.5"/>
+  <line x1="300" y1="265" x2="300" y2="545" stroke="#D7CFC1" stroke-width="1.5"/>
+  <line x1="335" y1="265" x2="335" y2="545" stroke="#D7CFC1" stroke-width="1.5"/>
+  <line x1="370" y1="310" x2="370" y2="545" stroke="#D7CFC1" stroke-width="1.5"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-9C41E8 • RIBBED TANK</text>
+</svg>
+

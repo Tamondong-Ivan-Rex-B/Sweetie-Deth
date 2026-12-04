@@ -1,0 +1,107 @@
+-- Sweetie Deth — Supabase Database & Storage Setup
+-- Run this SQL in your Supabase Dashboard -> SQL Editor
+
+create extension if not exists pgcrypto;
+
+-- 1. Products table
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  serial_code text not null unique,
+  title text not null,
+  description text not null default '',
+  price numeric(10, 2) not null check (price >= 0),
+  gender text not null check (gender in ('men', 'women', 'unisex')),
+  category text not null,
+  sizes text[] not null default array['Free Size'],
+  image_url text not null,
+  in_stock boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists products_serial_code_idx on public.products (serial_code);
+create index if not exists products_gender_category_idx on public.products (gender, category);
+
+-- Automatically keep updated_at fresh
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists products_set_updated_at on public.products;
+create trigger products_set_updated_at
+  before update on public.products
+  for each row execute function public.set_updated_at();
+
+-- 2. Enable Row Level Security (RLS)
+alter table public.products enable row level security;
+
+-- Public buyers can read all products without signing in
+drop policy if exists "Public can view products" on public.products;
+create policy "Public can view products"
+  on public.products
+  for select
+  to anon, authenticated
+  using (true);
+
+-- Only signed-in admin users can insert, update, or delete listings
+drop policy if exists "Authenticated admin can insert products" on public.products;
+create policy "Authenticated admin can insert products"
+  on public.products
+  for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Authenticated admin can update products" on public.products;
+create policy "Authenticated admin can update products"
+  on public.products
+  for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Authenticated admin can delete products" on public.products;
+create policy "Authenticated admin can delete products"
+  on public.products
+  for delete
+  to authenticated
+  using (true);
+
+-- 3. Storage bucket for product photos
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Public can view product images" on storage.objects;
+create policy "Public can view product images"
+  on storage.objects
+  for select
+  to anon, authenticated
+  using (bucket_id = 'product-images');
+
+drop policy if exists "Authenticated admin can upload product images" on storage.objects;
+create policy "Authenticated admin can upload product images"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (bucket_id = 'product-images');
+
+drop policy if exists "Authenticated admin can update product images" on storage.objects;
+create policy "Authenticated admin can update product images"
+  on storage.objects
+  for update
+  to authenticated
+  using (bucket_id = 'product-images');
+
+drop policy if exists "Authenticated admin can delete product images" on storage.objects;
+create policy "Authenticated admin can delete product images"
+  on storage.objects
+  for delete
+  to authenticated
+  using (bucket_id = 'product-images');
+

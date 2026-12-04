@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFECE6"/>
+  <path d="M185 215 L245 190 Q300 225 355 190 L415 215 L480 290 L425 345 L392 312 L392 595 L208 595 L208 312 L175 345 L120 290 Z" fill="#FAF8F4" stroke="#D6D3CD" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M245 190 Q300 232 355 190" stroke="#D6D3CD" stroke-width="4" fill="none"/>
+  <line x1="208" y1="578" x2="392" y2="578" stroke="#E4E1DB" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-28B7C4 • WASHED BONE</text>
+</svg>
+

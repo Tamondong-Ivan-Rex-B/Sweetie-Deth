@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFECE6"/>
+  <path d="M240 205 Q300 135 360 205 Q345 235 300 235 Q255 235 240 205 Z" fill="#475569" stroke="#334155" stroke-width="3"/>
+  <path d="M178 228 L242 205 Q300 245 358 205 L422 228 L495 430 L440 455 L398 320 L398 595 L202 595 L202 320 L160 455 L105 430 Z" fill="#526071" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M235 450 L365 450 L375 545 L225 545 Z" fill="#475569" stroke="#334155" stroke-width="2"/>
+  <rect x="202" y="575" width="196" height="24" fill="#475569" stroke="#334155" stroke-width="2"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-8B92C0 • LOOPBACK HOODIE</text>
+</svg>
+

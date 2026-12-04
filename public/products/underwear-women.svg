@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#F2F0EB"/>
+  <line x1="215" y1="205" x2="215" y2="270" stroke="#A68B82" stroke-width="4"/>
+  <line x1="385" y1="205" x2="385" y2="270" stroke="#A68B82" stroke-width="4"/>
+  <path d="M180 270 Q215 255 248 282 Q300 318 352 282 Q385 255 420 270 L420 355 L180 355 Z" fill="#C7ABA1" stroke="#A68B82" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="180" y="335" width="240" height="22" fill="#B5978D"/>
+  <path d="M175 415 L425 415 L418 465 Q340 495 316 555 L284 555 Q260 495 182 465 Z" fill="#C7ABA1" stroke="#A68B82" stroke-width="3" stroke-linejoin="round"/>
+  <text x="300" y="690" text-anchor="middle" font-family="monospace" font-size="14" fill="#71717A" letter-spacing="3">SD-7A33F5 • MODAL SET</text>
+</svg>
+
