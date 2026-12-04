@@ -334,6 +334,7 @@ export function AdminDashboard() {
         serialCode: normalizedSerial,
         images: gallery,
         imageUrl: gallery[0],
+        inStock: form.stockCount > 0,
       };
 
       if (editingId) {
@@ -1101,26 +1102,6 @@ export function AdminDashboard() {
                       className="mt-1 w-full resize-none border border-zinc-300 bg-[#F8F7F4] px-3 py-2 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                   </div>
-
-                  {/* In Stock */}
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-800">
-                    <input
-                      type="checkbox"
-                      checked={form.inStock}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          inStock: e.target.checked,
-                          stockCount:
-                            e.target.checked && prev.stockCount <= 0
-                              ? 1
-                              : prev.stockCount,
-                        }))
-                      }
-                      className="accent-zinc-900"
-                    />
-                    <span>In stock (available for buyer quotes)</span>
-                  </label>
 
                   {errorMessage && (
                     <p className="border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">

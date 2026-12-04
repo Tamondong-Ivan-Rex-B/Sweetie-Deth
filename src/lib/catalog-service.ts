@@ -213,7 +213,7 @@ export async function createProduct(
   const images = normalizeImages(input.images, input.imageUrl);
   const coverUrl = images[0];
   const stockCount = Math.max(0, Math.floor(Number(input.stockCount) || 0));
-  const inStock = Boolean(input.inStock && stockCount > 0);
+  const inStock = stockCount > 0;
 
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -293,7 +293,7 @@ export async function updateProduct(
   const images = normalizeImages(input.images, input.imageUrl);
   const coverUrl = images[0];
   const stockCount = Math.max(0, Math.floor(Number(input.stockCount) || 0));
-  const inStock = Boolean(input.inStock && stockCount > 0);
+  const inStock = stockCount > 0;
 
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -357,8 +357,11 @@ export async function toggleProductStock(
   inStock: boolean,
   currentStockCount = 0
 ): Promise<number> {
-  const nextStockCount =
-    inStock && currentStockCount <= 0 ? 1 : currentStockCount;
+  const nextStockCount = inStock
+    ? currentStockCount > 0
+      ? currentStockCount
+      : 1
+    : 0;
 
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -368,7 +371,7 @@ export async function toggleProductStock(
         ? {
             ...item,
             inStock,
-            stockCount: inStock && item.stockCount <= 0 ? 1 : item.stockCount,
+            stockCount: nextStockCount,
           }
         : item
     );
@@ -380,7 +383,7 @@ export async function toggleProductStock(
     .from("products")
     .update({
       in_stock: inStock,
-      ...(inStock && currentStockCount <= 0 ? { stock_count: 1 } : {}),
+      stock_count: nextStockCount,
     })
     .eq("id", id);
 
