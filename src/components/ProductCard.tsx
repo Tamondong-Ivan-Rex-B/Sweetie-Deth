@@ -12,12 +12,14 @@ import {
 
 interface ProductCardProps {
   product: Product;
+  inQuoteQty?: number;
   onAddToQuote: (product: Product, size: string) => void;
   onInspect: (product: Product) => void;
 }
 
 export function ProductCard({
   product,
+  inQuoteQty = 0,
   onAddToQuote,
   onInspect,
 }: ProductCardProps) {
@@ -26,8 +28,14 @@ export function ProductCard({
   );
   const [justAdded, setJustAdded] = useState(false);
 
+  const isAvailable = product.inStock && product.stockCount > 0;
+  const remainingStock = isAvailable
+    ? Math.max(0, product.stockCount - inQuoteQty)
+    : 0;
+  const atLimit = isAvailable && remainingStock <= 0;
+
   const handleQuickAdd = () => {
-    if (!product.inStock) return;
+    if (!isAvailable || remainingStock <= 0) return;
     onAddToQuote(product, selectedSize);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1100);
@@ -38,14 +46,14 @@ export function ProductCard({
       <ImageGallery
         images={product.images.length > 0 ? product.images : [product.imageUrl]}
         alt={product.title}
-        dimmed={!product.inStock}
+        dimmed={!isAvailable}
         onImageClick={() => onInspect(product)}
       >
         <span className="font-mono-code pointer-events-none absolute top-2.5 left-2.5 border border-zinc-300/80 bg-[#F8F7F4]/95 px-2 py-0.5 text-[11px] font-medium tracking-wider text-zinc-800">
           {product.serialCode}
         </span>
 
-        {!product.inStock && (
+        {!isAvailable && (
           <span className="font-mono-code pointer-events-none absolute top-2.5 right-2.5 border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium tracking-widest text-stone-100 uppercase">
             Sold Out
           </span>
@@ -54,10 +62,15 @@ export function ProductCard({
 
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          <p className="text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
-            {getGenderLabel(product.gender)} &middot;{" "}
-            {getCategoryLabel(product.category)}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
+              {getGenderLabel(product.gender)} &middot;{" "}
+              {getCategoryLabel(product.category)}
+            </p>
+            <span className="font-mono-code text-[11px] text-zinc-500">
+              {isAvailable ? `${product.stockCount} left` : "0 left"}
+            </span>
+          </div>
 
           <div className="mt-1 flex items-start justify-between gap-3">
             <button
@@ -101,18 +114,20 @@ export function ProductCard({
 
           <button
             type="button"
-            disabled={!product.inStock}
+            disabled={!isAvailable || atLimit}
             onClick={handleQuickAdd}
             className={`flex w-full items-center justify-center gap-1.5 border py-2 text-xs font-medium tracking-wide uppercase transition-colors ${
-              !product.inStock
+              !isAvailable || atLimit
                 ? "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400"
                 : justAdded
                 ? "border-zinc-900 bg-zinc-800 text-white"
                 : "border-zinc-900 bg-white text-zinc-900 hover:bg-zinc-900 hover:text-white"
             }`}
           >
-            {!product.inStock ? (
+            {!isAvailable ? (
               "Unavailable"
+            ) : atLimit ? (
+              `Stock Limit (${product.stockCount})`
             ) : justAdded ? (
               <>
                 <Check className="h-3.5 w-3.5" />

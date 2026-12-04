@@ -63,6 +63,7 @@ function createEmptyForm(existingSerials: string[]): ProductInput {
     sizes: ["S", "M", "L", "XL"],
     imageUrl: DEFAULT_PLACEHOLDER_IMG,
     images: [DEFAULT_PLACEHOLDER_IMG],
+    stockCount: 5,
     inStock: true,
   };
 }
@@ -376,6 +377,7 @@ export function AdminDashboard() {
       sizes: product.sizes,
       imageUrl: gallery[0],
       images: gallery,
+      stockCount: product.stockCount,
       inStock: product.inStock,
     });
     setStatusMessage(null);
@@ -392,10 +394,20 @@ export function AdminDashboard() {
     setErrorMessage(null);
     try {
       const nextStock = !product.inStock;
-      await toggleProductStock(product.id, nextStock);
+      const updatedStockCount = await toggleProductStock(
+        product.id,
+        nextStock,
+        product.stockCount
+      );
       setProducts((prev) =>
         prev.map((item) =>
-          item.id === product.id ? { ...item, inStock: nextStock } : item
+          item.id === product.id
+            ? {
+                ...item,
+                inStock: nextStock,
+                stockCount: updatedStockCount,
+              }
+            : item
         )
       );
     } catch (err) {
@@ -861,6 +873,36 @@ export function AdminDashboard() {
                     </div>
                   </div>
 
+                  {/* Stock Quantity Limit */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-600 uppercase">
+                      Stock Quantity Limit (Max buyers can add)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      required
+                      value={form.stockCount}
+                      onChange={(e) => {
+                        const qty = Math.max(
+                          0,
+                          Math.floor(Number(e.target.value) || 0)
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          stockCount: qty,
+                          inStock: qty > 0,
+                        }));
+                      }}
+                      className="font-mono-code mt-1 w-full border border-zinc-300 bg-[#F8F7F4] px-2.5 py-2 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      Set to 0 to mark Sold Out. Buyers cannot add more than
+                      this quantity to their quote.
+                    </p>
+                  </div>
+
                   {/* Title */}
                   <div>
                     <label className="block text-[11px] font-medium text-zinc-600 uppercase">
@@ -1069,6 +1111,10 @@ export function AdminDashboard() {
                         setForm((prev) => ({
                           ...prev,
                           inStock: e.target.checked,
+                          stockCount:
+                            e.target.checked && prev.stockCount <= 0
+                              ? 1
+                              : prev.stockCount,
                         }))
                       }
                       className="accent-zinc-900"
@@ -1171,7 +1217,8 @@ export function AdminDashboard() {
                             </p>
 
                             <p className="font-mono-code mt-0.5 text-[11px] text-zinc-500">
-                              {formatPHP(item.price)} &middot; Sizes:{" "}
+                              {formatPHP(item.price)} &middot; Stock:{" "}
+                              {item.stockCount} &middot; Sizes:{" "}
                               {item.sizes.join(", ")}
                             </p>
                           </div>

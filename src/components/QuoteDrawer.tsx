@@ -71,7 +71,7 @@ export function QuoteDrawer({
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-[#F8F7F4]"
+        className="flex h-[100dvh] w-full max-w-md flex-col border-l border-zinc-200 bg-[#F8F7F4]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-4">
@@ -140,7 +140,8 @@ export function QuoteDrawer({
                       </p>
                       <p className="font-mono-code mt-0.5 text-[11px] text-zinc-500">
                         Size: {item.size} &middot;{" "}
-                        {formatPHP(item.product.price)}
+                        {formatPHP(item.product.price)} &middot; Max:{" "}
+                        {item.product.stockCount}
                       </p>
                     </div>
 
@@ -160,10 +161,16 @@ export function QuoteDrawer({
                         </span>
                         <button
                           type="button"
+                          disabled={
+                            items
+                              .filter((e) => e.product.id === item.product.id)
+                              .reduce((sum, e) => sum + e.quantity, 0) >=
+                            item.product.stockCount
+                          }
                           onClick={() =>
                             onUpdateQuantity(item.product.id, item.size, 1)
                           }
-                          className="px-2 py-1 text-zinc-600 hover:bg-zinc-100"
+                          className="px-2 py-1 text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -215,7 +222,7 @@ export function QuoteDrawer({
           )}
         </div>
 
-        <div className="border-t border-zinc-200 bg-white px-5 py-4">
+        <div className="shrink-0 border-t border-zinc-200 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {errorMsg && (
             <p className="mb-3 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {errorMsg}

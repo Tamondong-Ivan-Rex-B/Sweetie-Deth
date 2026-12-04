@@ -27,6 +27,7 @@ interface SupabaseProductRow {
   sizes: string[] | null;
   image_url: string;
   images?: string[] | null;
+  stock_count?: number | null;
   in_stock: boolean;
   created_at: string;
 }
@@ -53,6 +54,12 @@ function normalizeImages(images?: string[] | null, fallbackUrl?: string): string
 
 function mapRowToProduct(row: SupabaseProductRow): Product {
   const images = normalizeImages(row.images, row.image_url);
+  const stockCount =
+    typeof row.stock_count === "number"
+      ? Math.max(0, Math.floor(row.stock_count))
+      : row.in_stock
+      ? 10
+      : 0;
   return {
     id: row.id,
     serialCode: row.serial_code,
@@ -64,7 +71,8 @@ function mapRowToProduct(row: SupabaseProductRow): Product {
     sizes: row.sizes && row.sizes.length > 0 ? row.sizes : ["Free Size"],
     imageUrl: images[0],
     images,
-    inStock: row.in_stock,
+    stockCount,
+    inStock: Boolean(row.in_stock && stockCount > 0),
     createdAt: row.created_at,
   };
 }
@@ -101,10 +109,18 @@ function readLocalCatalog(): Product[] {
     if (!Array.isArray(parsed)) return SEED_PRODUCTS;
     return parsed.map((item) => {
       const images = normalizeImages(item.images, item.imageUrl);
+      const stockCount =
+        typeof item.stockCount === "number"
+          ? Math.max(0, Math.floor(item.stockCount))
+          : item.inStock
+          ? 10
+          : 0;
       return {
         ...item,
         imageUrl: images[0],
         images,
+        stockCount,
+        inStock: Boolean(item.inStock && stockCount > 0),
       };
     });
   } catch {
@@ -196,6 +212,8 @@ export async function createProduct(
 
   const images = normalizeImages(input.images, input.imageUrl);
   const coverUrl = images[0];
+  const stockCount = Math.max(0, Math.floor(Number(input.stockCount) || 0));
+  const inStock = Boolean(input.inStock && stockCount > 0);
 
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -223,7 +241,8 @@ export async function createProduct(
       sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
       imageUrl: coverUrl,
       images,
-      inStock: input.inStock,
+      stockCount,
+      inStock,
       createdAt: new Date().toISOString(),
     };
     writeLocalCatalog([newProduct, ...current]);
@@ -243,7 +262,8 @@ export async function createProduct(
         sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
         image_url: coverUrl,
         images,
-        in_stock: input.inStock,
+        stock_count: stockCount,
+        in_stock: inStock,
       })
       .select()
       .single();
@@ -272,6 +292,8 @@ export async function updateProduct(
 ): Promise<Product> {
   const images = normalizeImages(input.images, input.imageUrl);
   const coverUrl = images[0];
+  const stockCount = Math.max(0, Math.floor(Number(input.stockCount) || 0));
+  const inStock = Boolean(input.inStock && stockCount > 0);
 
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -292,7 +314,8 @@ export async function updateProduct(
         sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
         imageUrl: coverUrl,
         images,
-        inStock: input.inStock,
+        stockCount,
+        inStock,
       };
       return updatedItem;
     });
@@ -315,7 +338,8 @@ export async function updateProduct(
       sizes: input.sizes.length > 0 ? input.sizes : ["Free Size"],
       image_url: coverUrl,
       images,
-      in_stock: input.inStock,
+      stock_count: stockCount,
+      in_stock: inStock,
     })
     .eq("id", id)
     .select()
@@ -330,26 +354,41 @@ export async function updateProduct(
 
 export async function toggleProductStock(
   id: string,
-  inStock: boolean
-): Promise<void> {
+  inStock: boolean,
+  currentStockCount = 0
+): Promise<number> {
+  const nextStockCount =
+    inStock && currentStockCount <= 0 ? 1 : currentStockCount;
+
   const supabase = getSupabaseClient();
   if (!supabase) {
     const current = readLocalCatalog();
     const next = current.map((item) =>
-      item.id === id ? { ...item, inStock } : item
+      item.id === id
+        ? {
+            ...item,
+            inStock,
+            stockCount: inStock && item.stockCount <= 0 ? 1 : item.stockCount,
+          }
+        : item
     );
     writeLocalCatalog(next);
-    return;
+    return nextStockCount;
   }
 
   const { error } = await supabase
     .from("products")
-    .update({ in_stock: inStock })
+    .update({
+      in_stock: inStock,
+      ...(inStock && currentStockCount <= 0 ? { stock_count: 1 } : {}),
+    })
     .eq("id", id);
 
   if (error) {
     throw new Error(error.message);
   }
+
+  return nextStockCount;
 }
 
 export async function removeProduct(id: string): Promise<void> {
@@ -383,6 +422,7 @@ export async function seedSampleStock(): Promise<Product[]> {
     sizes: p.sizes,
     image_url: p.imageUrl,
     images: p.images,
+    stock_count: p.stockCount,
     in_stock: p.inStock,
   }));
 

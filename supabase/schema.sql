@@ -15,6 +15,7 @@ create table if not exists public.products (
   sizes text[] not null default array['Free Size'],
   image_url text not null,
   images text[] not null default array[]::text[],
+  stock_count integer not null default 10 check (stock_count >= 0),
   in_stock boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -23,6 +24,9 @@ create table if not exists public.products (
 -- Safe migration if products table already existed from an earlier version
 alter table public.products
   add column if not exists images text[] not null default array[]::text[];
+
+alter table public.products
+  add column if not exists stock_count integer not null default 10 check (stock_count >= 0);
 
 create index if not exists products_serial_code_idx on public.products (serial_code);
 create index if not exists products_gender_category_idx on public.products (gender, category);

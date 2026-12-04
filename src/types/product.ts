@@ -60,6 +60,7 @@ export interface Product {
   sizes: string[];
   imageUrl: string;
   images: string[];
+  stockCount: number;
   inStock: boolean;
   createdAt: string;
 }
@@ -74,6 +75,7 @@ export interface ProductInput {
   sizes: string[];
   imageUrl: string;
   images: string[];
+  stockCount: number;
   inStock: boolean;
 }
 
